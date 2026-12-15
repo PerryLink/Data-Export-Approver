@@ -2,9 +2,10 @@
 
 import pandas as pd
 from functools import wraps
-from typing import Dict, Callable
+from typing import Dict, Callable, Tuple
 
-_ORIGINAL_METHODS: Dict[str, Callable] = {}
+_PATCH_TARGETS = (pd.DataFrame, pd.Series)
+_ORIGINAL_METHODS: Dict[Tuple[type, str], Callable] = {}
 _PATCHED = False
 
 EXPORT_METHODS = [
@@ -34,21 +35,23 @@ def create_wrapper(method_name: str, original_method: Callable):
         show_approval_success(method_name)
         return original_method(self, *args, **kwargs)
 
+    wrapper._data_export_approver_wrapped = True
     return wrapper
 
 
 def patch_pandas():
-    """应用 Monkey Patch 到 pandas DataFrame"""
+    """应用 Monkey Patch 到 pandas DataFrame 与 Series"""
     global _PATCHED
     if _PATCHED:
         return
 
-    for method_name in EXPORT_METHODS:
-        if hasattr(pd.DataFrame, method_name):
-            original = getattr(pd.DataFrame, method_name)
-            _ORIGINAL_METHODS[method_name] = original
-            wrapper = create_wrapper(method_name, original)
-            setattr(pd.DataFrame, method_name, wrapper)
+    for target in _PATCH_TARGETS:
+        for method_name in EXPORT_METHODS:
+            if hasattr(target, method_name):
+                original = getattr(target, method_name)
+                _ORIGINAL_METHODS[(target, method_name)] = original
+                wrapper = create_wrapper(method_name, original)
+                setattr(target, method_name, wrapper)
 
     _PATCHED = True
 
@@ -59,7 +62,21 @@ def unpatch_pandas():
     if not _PATCHED:
         return
 
-    for method_name, original in _ORIGINAL_METHODS.items():
-        setattr(pd.DataFrame, method_name, original)
+    for (target, method_name), original in _ORIGINAL_METHODS.items():
+        setattr(target, method_name, original)
     _ORIGINAL_METHODS.clear()
     _PATCHED = False
+
+
+def is_patched() -> bool:
+    """Return True only if every available export method on DataFrame and
+    Series is currently wrapped by this package."""
+    if not _PATCHED:
+        return False
+    for target in _PATCH_TARGETS:
+        for method_name in EXPORT_METHODS:
+            if hasattr(target, method_name):
+                method = getattr(target, method_name)
+                if not getattr(method, '_data_export_approver_wrapped', False):
+                    return False
+    return True

@@ -3,7 +3,6 @@
 
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/data-export-approver.svg)](https://pypi.org/project/data-export-approver/)
 [![Code Style](https://img.shields.io/badge/code%20style-PEP%208-orange.svg)](https://pep8.org/)
 
 🔒 Enforce approval workflows for Pandas data exports — stop unauthorized `df.to_csv()` in production.
@@ -13,7 +12,7 @@
 ## Features
 
 - **Auto-activate** — Works immediately upon import, zero configuration required
-- **Comprehensive coverage** — Intercepts 14 Pandas export methods (`to_csv`, `to_excel`, `to_json`, etc.)
+- **Comprehensive coverage** — Intercepts Pandas export methods on both `DataFrame` and `Series` (13 built-in methods such as `to_csv`, `to_excel`, `to_json`; `to_gbq` is also patched when optional `pandas-gbq` is installed)
 - **Visual feedback** — Red lock / green release prompts powered by the `rich` library
 - **Flexible configuration** — Manage approval codes via environment variables or config file
 - **Zero-intrusion** — No changes to existing code; enable/disable at will
@@ -144,20 +143,19 @@ else:
 | `to_hdf` | HDF5 files |
 | `to_feather` | Feather files |
 | `to_stata` | Stata files |
-| `to_gbq` | Google BigQuery |
+| `to_gbq` | Google BigQuery (optional; requires `pandas-gbq`) |
 | `to_html` | HTML files |
 | `to_xml` | XML files |
 | `to_markdown` | Markdown files |
 | `to_clipboard` | System clipboard |
 
+Base pandas does not provide `to_gbq`; it is patched only if `pandas-gbq` is
+installed. All methods available on both `DataFrame` and `Series` are patched.
+
 ## Project Structure
 
 ```
 data-export-approver/
-├── .github/
-│   └── workflows/
-│       ├── test.yml
-│       └── publish.yml
 ├── src/
 │   └── data_export_approver/
 │       ├── __init__.py       # Auto-activation entry point
@@ -180,7 +178,7 @@ data-export-approver/
 
 ## How It Works
 
-1. **Monkey Patching** — Replaces Pandas DataFrame export methods on import
+1. **Monkey Patching** — Replaces Pandas DataFrame/Series export methods on import
 2. **Method Wrapping** — Uses `functools.wraps` to preserve original method signatures
 3. **Approval Gate** — Requests and validates an approval code before executing the export
 4. **Transparent Pass-through** — Calls the original method and returns its result after validation
@@ -201,7 +199,7 @@ Copyright 2026 Chance Dean — novelnexusai@outlook.com
 ### 核心特性
 
 - **自动激活** — 导入即生效，无需额外配置
-- **全面覆盖** — 劫持 14 个 Pandas 导出方法（`to_csv`、`to_excel`、`to_json` 等）
+- **全面覆盖** — 同时拦截 `DataFrame` 与 `Series` 的 Pandas 导出方法（13 个内置方法，如 `to_csv`、`to_excel`、`to_json`；安装可选依赖 `pandas-gbq` 时也会拦截 `to_gbq`）
 - **视觉化反馈** — 使用 `rich` 库提供红色锁定 / 绿色放行的直观效果
 - **灵活配置** — 支持环境变量和配置文件两种方式管理审批码
 - **零侵入** — 不修改原有代码逻辑，可随时启用/禁用
@@ -312,7 +310,7 @@ if os.getenv('ENV') == 'development':
 
 ### 工作原理
 
-1. **Monkey Patching** — 在导入时自动替换 Pandas DataFrame 的导出方法
+1. **Monkey Patching** — 在导入时自动替换 Pandas DataFrame 与 Series 的导出方法
 2. **方法包装** — 使用 `functools.wraps` 保持原始方法签名
 3. **审批拦截** — 在执行原始方法前，先请求并验证审批码
 4. **透明传递** — 验证通过后，调用原始方法并返回结果

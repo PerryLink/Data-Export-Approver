@@ -2,22 +2,16 @@
 
 import pytest
 import pandas as pd
-import tempfile
 import os
-from pathlib import Path
 from unittest.mock import patch
 from data_export_approver import enable, disable
 from data_export_approver.utils import clear_config_cache
 
 
 @pytest.fixture
-def temp_csv():
-    """创建临时 CSV 文件"""
-    with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.csv') as f:
-        yield f.name
-    # 清理
-    if os.path.exists(f.name):
-        os.unlink(f.name)
+def temp_csv(tmp_path):
+    """返回一个尚未创建的临时 CSV 路径。"""
+    return str(tmp_path / "test_output.csv")
 
 
 def test_full_export_flow_with_approval(temp_csv):
@@ -70,14 +64,16 @@ def test_enable_disable():
     enable()
 
     # 验证补丁已应用
-    from data_export_approver.core import _PATCHED
-    assert _PATCHED is True
+    from data_export_approver import core
+    assert core._PATCHED is True
+    assert core.is_patched() is True
 
     # 禁用
     disable()
 
     # 验证补丁已移除
-    assert _PATCHED is False
+    assert core._PATCHED is False
+    assert core.is_patched() is False
 
 
 def test_multiple_export_methods():
@@ -98,5 +94,37 @@ def test_multiple_export_methods():
                 # 注意: to_dict 不在导出方法列表中，应该不受影响
                 dict_result = df.to_dict()
                 assert dict_result is not None
+
+    disable()
+
+
+def test_series_export_requires_approval(tmp_path):
+    """Series.to_csv 也必须经过同一审批闸门。"""
+    clear_config_cache()
+    enable()
+    target = tmp_path / "series.csv"
+
+    with patch.dict(os.environ, {'DATA_EXPORT_APPROVAL_CODES': 'VALID-CODE'}):
+        with patch('data_export_approver.cli.request_approval', return_value='WRONG-CODE'):
+            with pytest.raises(PermissionError):
+                pd.Series([1, 2, 3], name='value').to_csv(target)
+    assert not target.exists()
+
+    disable()
+
+
+def test_series_export_with_approval(tmp_path):
+    """Series.to_csv 在审批通过后应正常写入。"""
+    clear_config_cache()
+    enable()
+    target = tmp_path / "series.csv"
+
+    with patch.dict(os.environ, {'DATA_EXPORT_APPROVAL_CODES': 'VALID-CODE'}):
+        with patch('data_export_approver.cli.request_approval', return_value='VALID-CODE'):
+            with patch('data_export_approver.cli.show_approval_success'):
+                pd.Series([1, 2, 3], name='value').to_csv(target)
+
+    assert target.exists()
+    assert pd.read_csv(target, index_col=0).iloc[:, 0].tolist() == [1, 2, 3]
 
     disable()

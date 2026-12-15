@@ -2,7 +2,25 @@
 
 __version__ = "0.1.0"
 
-from .core import patch_pandas, unpatch_pandas
+import warnings
+
+try:
+    import pandas as _pandas  # noqa: F401
+except ImportError:
+    _HAS_PANDAS = False
+else:
+    _HAS_PANDAS = True
+
+if _HAS_PANDAS:
+    from .core import patch_pandas, unpatch_pandas
+else:
+    def patch_pandas():
+        warnings.warn(
+            "pandas not installed, data-export-approver will not be activated"
+        )
+
+    def unpatch_pandas():
+        pass
 
 __all__ = ['enable', 'disable', 'patch_pandas', 'unpatch_pandas']
 
@@ -18,8 +36,7 @@ def disable():
 
 
 # 导入时自动激活
-try:
+if _HAS_PANDAS:
     patch_pandas()
-except ImportError:
-    import warnings
+else:
     warnings.warn("pandas not installed, data-export-approver will not be activated")

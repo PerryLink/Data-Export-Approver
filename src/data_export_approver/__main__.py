@@ -43,16 +43,28 @@ def main():
         print("测试 Monkey Patch...")
         try:
             import pandas as pd
-            from . import patch_pandas
-
-            # 检查是否已打补丁
-            df = pd.DataFrame({'test': [1, 2, 3]})
-            print("✓ pandas 已安装")
-            print("✓ data-export-approver 已激活")
-            print("\n尝试导出将触发审批流程")
+            from .core import EXPORT_METHODS, is_patched
         except ImportError:
             print("✗ pandas 未安装")
             sys.exit(1)
+
+        if not is_patched():
+            print("✗ data-export-approver 未激活（补丁未生效）")
+            sys.exit(1)
+
+        patched_count = sum(
+            1
+            for target in (pd.DataFrame, pd.Series)
+            for method_name in EXPORT_METHODS
+            if hasattr(target, method_name)
+            and getattr(
+                getattr(target, method_name), '_data_export_approver_wrapped', False
+            )
+        )
+        print("✓ pandas 已安装")
+        print("✓ data-export-approver 已激活")
+        print(f"✓ 已包装 {patched_count} 个导出方法")
+        print("\n尝试导出将触发审批流程")
 
     else:
         parser.print_help()
